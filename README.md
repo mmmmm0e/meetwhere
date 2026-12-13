@@ -4,12 +4,20 @@ Different journeys. One fair destination.
 
 MeetWhere helps groups in Singapore find a fair MRT station to meet at based on everyone's estimated travel time, rather than just the midpoint on a map.
 
+## Screenshots
+
+![MeetWhere desktop planner and meeting recommendations](docs/screenshots/desktop.png)
+
+[View mobile screenshot](docs/screenshots/mobile.png)
+
+Captured from the running Docker container using sample starting stations.
+
 ## Tech stack
 
 - frontend: React, TypeScript, Vite and Tailwind CSS
 - backend: Python and FastAPI
 - maps: Leaflet and OpenStreetMap
-- deployment: Docker and AWS (planned)
+- deployment: Docker, GitHub Actions and AWS Lambda
 
 ## Getting started
 
@@ -41,6 +49,24 @@ Open http://localhost:5173.
 
 API docs: http://localhost:8000/docs
 
+### Docker
+
+The production container serves the frontend and API on the same port. From the project root:
+
+```powershell
+docker build --platform linux/amd64 --provenance=false -t meetwhere:local .
+docker run -d --rm --name meetwhere-local -p 127.0.0.1:8000:8000 --env-file .env.example meetwhere:local
+python scripts/smoke_test.py
+```
+
+Open http://localhost:8000. To stop the container:
+
+```powershell
+docker stop meetwhere-local
+```
+
+The only application setting is `MEETWHERE_TRANSFER_MINUTES` (default 4, range 0.01 to 120).
+
 ## Features
 
 - searchable MRT station selector for 2–6 participants
@@ -52,12 +78,21 @@ API docs: http://localhost:8000/docs
 ## How it works
 
 ```text
-MRT dataset -> weighted graph -> Dijkstra -> FastAPI -> React + Leaflet
+browser (React + Leaflet) --> OpenStreetMap tiles
+         |
+         | HTTP locally / HTTPS on Lambda
+         v
+local Docker / AWS Lambda
+    FastAPI --> static frontend
+        |
+    weighted graph <-- MRT dataset
+        |
+    Dijkstra --> ranked meeting stations
 ```
 
 The MRT network is a weighted graph, with separate nodes for lines and services at interchanges. Transfer edges account for the time needed to change trains.
 
-Dijkstra's algorithm finds the shortest estimated journey from each participant to every reachable station. The meeting point is then ranked based on the selected strategy:
+Dijkstra's algorithm finds the shortest estimated journey from each participant to every reachable station. All platforms at the origin start at zero cost, and the cheapest arrival platform is used. The meeting point is then ranked based on the selected strategy:
 
 | Strategy | Priority | Tie-breakers |
 |---|---|---|
@@ -100,7 +135,9 @@ The dataset covers 146 stations across six MRT lines as of 9 December 2026. Coor
 
 Travel times are estimates based on station distances, with a default four-minute transfer penalty. This can be changed using `MEETWHERE_TRANSFER_MINUTES`. Actual train schedules, waiting times, disruptions and exact rail distances are not modelled.
 
-Data sources, licensing and estimation details: [data/sources.md](data/sources.md).
+The station data is distributed under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence). Map tiles and map data are attributed to [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+Data sources and transformation details: [data/sources.md](data/sources.md).
 
 Regenerate the dataset:
 
@@ -127,3 +164,35 @@ npm.cmd run test:browser
 ```
 
 Browser tests use Chrome and the local Python virtual environment. They start the Vite and FastAPI servers if they are not already running.
+
+To run browser tests against a running production container instead of the development servers:
+
+```powershell
+$env:PLAYWRIGHT_BASE_URL = 'http://127.0.0.1:8000'
+npm.cmd run test:browser
+Remove-Item Env:PLAYWRIGHT_BASE_URL
+```
+
+GitHub Actions checks the backend, frontend, production image, HTTP smoke test, Lambda package and desktop/mobile browser tests on pushes and pull requests.
+
+## Deployment
+
+The AWS configuration uses Lambda in Singapore with a public HTTPS Function URL. The frontend and FastAPI backend are packaged together as a ZIP. There is no always-running server or container registry. Typical small demo usage can remain within the monthly Free Tier, but public traffic can incur charges.
+
+Build the Lambda deployment package:
+
+```powershell
+docker build --platform linux/amd64 --provenance=false --target lambda-zip --output type=local,dest=dist .
+```
+
+See [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) and check your account-wide usage.
+
+See [infrastructure/README.md](infrastructure/README.md) for the deployment commands, IAM permissions, monitoring and teardown. No AWS resources have been provisioned.
+
+## Limitations and future improvements
+
+- MRT-only routing; no buses, LRT, walking directions or live train timings
+- rail distances are schematic and transfer costs are estimates
+- update the dataset when new stations open, starting with TEL5 and DTL3e on 26 December 2026
+- improve travel-time estimates using licensed timetable data when available
+- consider rate limiting and monitoring if public usage grows

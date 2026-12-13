@@ -8,12 +8,14 @@ const python =
     ? path.join(root, '.venv', 'Scripts', 'python.exe')
     : path.join(root, '.venv', 'bin', 'python')
 
+const baseURL = process.env.PLAYWRIGHT_BASE_URL
+
 export default defineConfig({
   testDir: './tests/browser',
   fullyParallel: false,
   use: {
-    baseURL: 'http://127.0.0.1:5173',
-    channel: 'chrome',
+    baseURL: baseURL ?? 'http://127.0.0.1:5173',
+    channel: process.env.CI ? 'chromium' : 'chrome',
     headless: true,
   },
   projects: [
@@ -23,17 +25,19 @@ export default defineConfig({
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     },
   ],
-  webServer: [
-    {
-      command: `"${python}" -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`,
-      cwd: root,
-      url: 'http://127.0.0.1:8000/api/health',
-      reuseExistingServer: true,
-    },
-    {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
-      url: 'http://127.0.0.1:5173',
-      reuseExistingServer: true,
-    },
-  ],
+  webServer: baseURL
+    ? undefined
+    : [
+        {
+          command: `"${python}" -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000`,
+          cwd: root,
+          url: 'http://127.0.0.1:8000/api/health',
+          reuseExistingServer: !process.env.CI,
+        },
+        {
+          command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
+          url: 'http://127.0.0.1:5173',
+          reuseExistingServer: !process.env.CI,
+        },
+      ],
 })

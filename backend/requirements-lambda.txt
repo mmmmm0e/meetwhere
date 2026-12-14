@@ -1,0 +1,2 @@
+-r requirements-runtime.txt
+mangum==0.22.0

@@ -40,7 +40,7 @@ export function StationSelector({ label, stations, value, onChange, disabled, in
 
   return (
     <div className="station-selector">
-      <label className="field-label" htmlFor={id}>
+      <label className="sr-only" htmlFor={id}>
         {label}
       </label>
       <div className={`search-field ${invalid ? 'invalid' : ''}`}>

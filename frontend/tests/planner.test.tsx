@@ -79,7 +79,10 @@ describe('meeting planner', () => {
         await user.click(screen.getByRole('radio', { name: /Most efficient/ }))
       if (mode === 'balanced') await user.click(screen.getByRole('radio', { name: /Balanced/ }))
       await user.click(screen.getByRole('button', { name: 'Find meeting points' }))
-      expect(await screen.findByRole('heading', { name: 'Bravo' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: /Bravo/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
       expect(getRecommendations).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({ id: '1', name: 'Alex', origin_station_id: 'A' }),
@@ -89,17 +92,24 @@ describe('meeting planner', () => {
         expect.any(AbortSignal),
       )
       const results = screen.getByRole('region', { name: 'Meeting recommendations' })
-      expect(within(results).getByText('Alex')).toBeVisible()
-      expect(within(results).getByText('Average')).toBeVisible()
-      expect(within(results).getByText('Combined')).toBeVisible()
+      const comparison = within(results).getByRole('table')
+      expect(within(comparison).getByRole('columnheader', { name: 'Alex' })).toBeVisible()
+      expect(within(comparison).getByRole('columnheader', { name: 'Longest trip' })).toBeVisible()
       expect(screen.getByTestId('map-destination')).toHaveTextContent('B')
-      await user.click(within(results).getByRole('button', { name: /Charlie/ }))
-      expect(within(results).getByRole('heading', { name: 'Charlie' })).toBeVisible()
+      const charlieRow = within(comparison).getByRole('row', { name: /Charlie/ })
+      const cells = within(charlieRow).getAllByRole('cell')
+      expect(cells.map((cell) => cell.textContent)).toEqual(['10', '0', '10'])
+      await user.click(cells[0])
+      expect(within(charlieRow).getByRole('button', { name: /Charlie/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
       expect(screen.getByTestId('map-destination')).toHaveTextContent('C')
-      expect(within(results).getByText('1 transfer')).toBeVisible()
-      expect(within(results).getByText('Already at the meeting station.')).toBeVisible()
-      await user.click(within(results).getByText('View route'))
+      expect(within(results).getByText('Transfer at Bravo')).not.toBeVisible()
+      await user.click(within(results).getByText('1 transfer', { exact: true }))
       expect(within(results).getByText('Transfer at Bravo')).toBeVisible()
+      await user.click(within(results).getByText('0 transfers', { exact: true }))
+      expect(within(results).getByText('Already at the meeting station.')).toBeVisible()
       await user.click(
         screen.getByRole('radio', { name: mode === 'balanced' ? /Fairest/ : /Balanced/ }),
       )
@@ -128,9 +138,9 @@ describe('meeting planner', () => {
     expect(signal?.aborted).toBe(true)
     finish(response)
     await waitFor(() =>
-      expect(screen.getByRole('heading', { name: 'Meet in the middle, fairly.' })).toBeVisible(),
+      expect(screen.getByRole('heading', { name: 'Meeting points' })).toBeVisible(),
     )
-    expect(screen.queryByRole('heading', { name: 'Bravo' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('recovers from a failed recommendation and handles no results', async () => {

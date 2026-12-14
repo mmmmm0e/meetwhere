@@ -4,7 +4,7 @@ import { latLngBounds, type LatLngTuple } from 'leaflet'
 import type { Network, Participant, Recommendation, Station } from '../types/api'
 import { indexNetwork } from '../services/journeys'
 import { lineColours, lineNames, participantName } from '../types/display'
-import { LocateFixed, MapPin, Route } from 'lucide-react'
+import { LocateFixed, MapPin } from 'lucide-react'
 
 const position = (station: Station): LatLngTuple => [station.latitude, station.longitude]
 
@@ -48,9 +48,7 @@ export function NetworkMap({ network, participants, recommendation }: Props) {
     () =>
       participants.flatMap((person, i) => {
         const station = index.stations.get(person.origin_station_id)
-        return station
-          ? [{ person, station, label: participantName(person, i), number: i + 1 }]
-          : []
+        return station ? [{ person, station, label: participantName(person, i) }] : []
       }),
     [participants, index],
   )
@@ -82,26 +80,14 @@ export function NetworkMap({ network, participants, recommendation }: Props) {
   return (
     <div className="panel map-panel">
       <div className="map-heading">
-        <div>
-          <span className="eyebrow">
-            <Route size={14} /> SINGAPORE MRT
-          </span>
-          <h2>Your journey map</h2>
-          <p>
-            {destination
-              ? `Meeting at ${destination.name}`
-              : 'Explore the network and see where everyone starts.'}
-          </p>
-        </div>
-        <span className="live-badge">
-          <span /> Schematic network
-        </span>
+        <h2>{destination ? `Routes to ${destination.name}` : 'MRT network map'}</h2>
+        <span className="map-count">{network.stations.length} stations</span>
       </div>
       <div className="map-frame" aria-label="Interactive Singapore MRT map">
         <MapContainer
           center={[1.3521, 103.8198]}
           zoom={11}
-          scrollWheelZoom={false}
+          scrollWheelZoom
           className="leaflet-map"
           aria-label="Singapore MRT network"
         >
@@ -156,7 +142,7 @@ export function NetworkMap({ network, participants, recommendation }: Props) {
               <Tooltip>{participantName(person, participants.indexOf(person))}'s journey</Tooltip>
             </Polyline>
           ))}
-          {origins.map(({ person, station, label, number }, i) => (
+          {origins.map(({ person, station, label }, i) => (
             <CircleMarker
               key={person.id}
               center={position(station)}
@@ -164,7 +150,7 @@ export function NetworkMap({ network, participants, recommendation }: Props) {
               pathOptions={{ color: '#fff', weight: 2, fillColor: person.colour, fillOpacity: 1 }}
             >
               <Tooltip permanent direction="top" offset={[0, -6]}>
-                {number}. {label} · {station.name}
+                {label} · {station.name}
               </Tooltip>
             </CircleMarker>
           ))}
@@ -210,9 +196,6 @@ export function NetworkMap({ network, participants, recommendation }: Props) {
           ))}
         </div>
       )}
-      <p className="map-caption">
-        Connections are schematic, not exact rail tracks. Map data © OpenStreetMap contributors.
-      </p>
     </div>
   )
 }

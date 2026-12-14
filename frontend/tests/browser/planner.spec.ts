@@ -22,20 +22,29 @@ test('real backend routes, alternatives and responsive schematic map', async ({
   await page.getByRole('button', { name: 'Find meeting points' }).click()
   const results = page.getByRole('region', { name: 'Meeting recommendations' })
   await expect(results).toBeVisible()
-  await expect(results.getByRole('button', { name: /score/ })).toHaveCount(5)
-  const firstDestination = await results.getByRole('heading', { level: 2 }).textContent()
+  const comparison = results.getByRole('table')
+  const choices = comparison.getByRole('button')
+  await expect(choices).toHaveCount(5)
+  await expect(comparison.getByRole('columnheader', { name: 'Longest trip' })).toBeVisible()
+  const firstDestination = await choices.first().locator('span').first().textContent()
   await expect(map.getByText(`Meet at ${firstDestination}`, { exact: true })).toBeVisible()
-  await results.getByRole('button', { name: /score/ }).nth(1).click()
-  const newDestination = await results.getByRole('heading', { level: 2 }).textContent()
+  await choices.nth(1).press('Enter')
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  const newDestination = await choices.nth(1).locator('span').first().textContent()
   expect(newDestination).not.toBe(firstDestination)
   await expect(map.getByText(`Meet at ${newDestination}`, { exact: true })).toBeVisible()
-  await results.getByText('View route').first().click()
+  await expect(results.locator('.leg').first()).toBeHidden()
+  await results.locator('summary').first().click()
   await expect(results.locator('.leg').first()).toBeVisible()
   await map.scrollIntoViewIfNeeded()
-  const zoomIn = map.getByRole('button', { name: 'Zoom in' })
   const rail = map.locator('.leaflet-overlay-pane path[stroke="#1767b0"]').first()
   const initialPath = await rail.getAttribute('d')
-  await zoomIn.click()
+  if (testInfo.project.name === 'mobile') {
+    await map.getByRole('button', { name: 'Zoom in' }).click()
+  } else {
+    await map.hover()
+    await page.mouse.wheel(0, -80)
+  }
   await expect.poll(() => rail.getAttribute('d')).not.toBe(initialPath)
   await expect(map.locator('.leaflet-zoom-anim')).toHaveCount(0)
   const pane = map.locator('.leaflet-map-pane')
@@ -68,6 +77,20 @@ test('real backend routes, alternatives and responsive schematic map', async ({
     true,
   )
   await page.screenshot({ path: testInfo.outputPath('planner.png'), fullPage: true })
+  if (testInfo.project.name === 'desktop') {
+    await page.setViewportSize({ width: 900, height: 900 })
+    const stationInput = page.getByRole('combobox').first()
+    await expect(map).toBeVisible()
+    const [mapBox, inputBox, resultsBox] = await Promise.all([
+      map.boundingBox(),
+      stationInput.boundingBox(),
+      results.boundingBox(),
+    ])
+    if (!mapBox || !inputBox || !resultsBox) throw new Error('Planner layout is missing')
+    expect(mapBox.width).toBeGreaterThan(850)
+    expect(mapBox.y).toBeGreaterThan(inputBox.y)
+    expect(resultsBox.y).toBeGreaterThan(mapBox.y + mapBox.height)
+  }
   await page.getByRole('radio', { name: /Fairest/ }).check()
   await expect(results).toHaveCount(0)
 })

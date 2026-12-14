@@ -1,4 +1,4 @@
-import { CircleAlert, Compass, Info, MapPin, RefreshCw } from 'lucide-react'
+import { CircleAlert, Map as MapIcon, RefreshCw } from 'lucide-react'
 import { usePlanner } from './hooks/usePlanner'
 import { Planner } from './components/Planner'
 import { NetworkMap } from './components/NetworkMap'
@@ -12,46 +12,16 @@ export default function App() {
       <header className="site-header">
         <div className="header-inner">
           <a href="/" className="brand" aria-label="MeetWhere home">
-            <span className="brand-mark">
-              <MapPin size={24} strokeWidth={2.5} />
+            <span className="brand-mark" aria-hidden="true">
+              <MapIcon size={24} />
+              <span className="brand-question">?</span>
             </span>
-            <span>
-              Meet<span className="brand-accent">Where</span>
-            </span>
+            <span>MeetWhere</span>
           </a>
-          <span className="header-label">
-            <Compass size={16} /> Built for Singapore
-          </span>
+          <span className="header-label">Singapore MRT trip planner</span>
         </div>
       </header>
-      <main className="page-content">
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="hero-kicker">
-              <span /> THE FAIRER WAY TO MEET
-            </span>
-            <h1>
-              Different journeys.
-              <br />
-              <span>One fair destination.</span>
-            </h1>
-            <p>Find the best MRT station for everyone, not just the person who lives closest.</p>
-          </div>
-          <div className="hero-stat">
-            <span className="stat-icon">
-              <Compass size={18} />
-            </span>
-            <div>
-              <strong>{state.network?.stations.length ?? '—'} stations</strong>
-              <small>
-                {state.network
-                  ? new Set(state.network.nodes.map((node) => node.line_id)).size
-                  : '—'}{' '}
-                MRT lines · Singapore
-              </small>
-            </div>
-          </div>
-        </section>
+      <main>
         {state.networkStatus === 'error' && (
           <div className="network-alert" role="alert">
             <CircleAlert size={20} />
@@ -62,10 +32,11 @@ export default function App() {
           </div>
         )}
         <div className="workspace">
-          <aside>
+          <section className="workspace-planner">
+            <h1>Find a meeting station</h1>
             <Planner state={state} />
-          </aside>
-          <div className="workspace-main">
+          </section>
+          <section id="route-map" className="workspace-map" aria-label="Route map">
             {state.network ? (
               <NetworkMap
                 network={state.network}
@@ -74,9 +45,6 @@ export default function App() {
               />
             ) : (
               <div className="panel map-placeholder" role="status">
-                <span className="empty-icon">
-                  <MapPin size={28} />
-                </span>
                 <h2>
                   {state.networkStatus === 'loading'
                     ? 'Loading MRT network…'
@@ -85,6 +53,14 @@ export default function App() {
                 <p>Station data and the map will appear here.</p>
               </div>
             )}
+            <p className="estimate-note">
+              {state.network?.estimate.disclaimer ??
+                'Travel times exclude waiting, disruptions and walking.'}{' '}
+              {state.network &&
+                `Allow ${state.network.estimate.transfer_minutes} minutes per transfer.`}
+            </p>
+          </section>
+          <div className="workspace-results">
             <Results
               network={state.network}
               participants={state.participants}
@@ -94,18 +70,6 @@ export default function App() {
               onSelect={state.selectResult}
               onRetry={() => void state.submit()}
             />
-            <div className="estimate-note">
-              <Info size={18} />
-              <div>
-                <strong>Travel estimates, not live timings.</strong>
-                <p>
-                  {state.network?.estimate.disclaimer ??
-                    'Excludes waiting times, disruptions and door-to-door travel.'}{' '}
-                  {state.network &&
-                    `Transfers estimated at ${state.network.estimate.transfer_minutes} minutes.`}
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       </main>

@@ -1,23 +1,5 @@
-import {
-  ArrowDownUp,
-  ArrowRight,
-  CircleAlert,
-  Clock,
-  LocateFixed,
-  MapPin,
-  Navigation,
-  RefreshCw,
-  Route,
-  Sparkles,
-  UsersRound,
-} from 'lucide-react'
-import type {
-  Network,
-  Participant,
-  RecommendationResponse,
-  Journey,
-  Recommendation,
-} from '../types/api'
+﻿import { CircleAlert, RefreshCw } from 'lucide-react'
+import type { Journey, Network, Participant, RecommendationResponse } from '../types/api'
 import { indexNetwork, journeyLegs } from '../services/journeys'
 import { lineColours, lineNames, minutes, participantName } from '../types/display'
 import { LineBadges } from './LineBadges'
@@ -32,45 +14,41 @@ interface Props {
   onRetry: () => void
 }
 
-function JourneyCard({
+function JourneyDetails({
   journey,
-  participant,
-  number,
+  name,
+  colour,
   index,
 }: {
   journey: Journey
-  participant: Participant
-  number: number
+  name: string
+  colour: string
   index: ReturnType<typeof indexNetwork>
 }) {
   const legs = journeyLegs(journey, index)
+  const origin = index.stations.get(journey.origin_station_id)?.name
+
   return (
-    <article className="journey-card">
-      <div className="journey-heading">
-        <span className="person-number" style={{ backgroundColor: participant.colour }}>
-          {number + 1}
+    <details className="journey-details">
+      <summary>
+        <span className="journey-person">
+          <span
+            className="participant-dot"
+            style={{ backgroundColor: colour }}
+            aria-hidden="true"
+          />
+          <strong>{name}</strong>
+          <span className="journey-origin">from {origin}</span>
         </span>
-        <div className="journey-title">
-          <strong>{participantName(participant, number)}</strong>
-          <small>From {index.stations.get(journey.origin_station_id)?.name}</small>
-        </div>
-        <div className="journey-time">
-          <strong>
-            {minutes(journey.estimated_minutes)} <small>min</small>
-          </strong>
-          <small>
-            {journey.transfer_count} {journey.transfer_count === 1 ? 'transfer' : 'transfers'}
-          </small>
-        </div>
-      </div>
-      {journey.estimated_minutes === 0 ? (
-        <p className="already-there">Already at the meeting station.</p>
-      ) : (
-        <details className="journey-details">
-          <summary>
-            View route <Route size={14} />
-          </summary>
-          {legs.map((leg, i) => (
+        <span className="transfer-count">
+          {journey.transfer_count} {journey.transfer_count === 1 ? 'transfer' : 'transfers'}
+        </span>
+      </summary>
+      <div className="journey-legs">
+        {journey.estimated_minutes === 0 ? (
+          <p className="already-there">Already at the meeting station.</p>
+        ) : (
+          legs.map((leg, i) => (
             <div className="leg" key={`${leg.service}-${i}`}>
               {i > 0 && <p className="transfer-note">Transfer at {leg.stops[0]?.name}</p>}
               <div className="leg-heading">
@@ -88,44 +66,10 @@ function JourneyCard({
                 ))}
               </ol>
             </div>
-          ))}
-        </details>
-      )}
-      <div className="route-preview">
-        {legs.map((leg, i) => (
-          <span className="route-step" key={`${leg.service}-${i}`}>
-            {i > 0 && <ArrowRight size={12} aria-hidden="true" />}
-            <span className="line-badge" style={{ backgroundColor: lineColours[leg.line] }}>
-              {leg.line}
-            </span>
-          </span>
-        ))}
+          ))
+        )}
       </div>
-    </article>
-  )
-}
-
-function Metrics({ rec }: { rec: Recommendation }) {
-  const metrics = [
-    { icon: Clock, label: 'Average', value: rec.average_minutes },
-    { icon: Navigation, label: 'Longest', value: rec.maximum_minutes },
-    { icon: UsersRound, label: 'Combined', value: rec.total_minutes },
-    { icon: ArrowDownUp, label: 'Difference', value: rec.time_difference },
-  ]
-  return (
-    <dl className="metrics">
-      {metrics.map(({ icon: Icon, label, value }) => (
-        <div key={label}>
-          <dt>
-            <Icon size={14} />
-            {label}
-          </dt>
-          <dd>
-            {minutes(value)} <span>min</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    </details>
   )
 }
 
@@ -138,19 +82,19 @@ export function Results({
   onSelect,
   onRetry,
 }: Props) {
-  const rec = results?.recommendations[selectedIndex]
+  const selected = results?.recommendations[selectedIndex]
+
   if (status === 'loading')
     return (
       <div className="panel result-state" role="status">
         <span className="spinner" />
         <h2>Finding your meeting point</h2>
-        <p>Comparing everyone's estimated MRT journeys.</p>
       </div>
     )
   if (status === 'error')
     return (
       <div className="panel result-state" role="alert">
-        <CircleAlert size={30} />
+        <CircleAlert size={20} />
         <h2>Couldn't find meeting points</h2>
         <p>Check your connection and try again.</p>
         <button className="secondary-button" onClick={onRetry}>
@@ -158,91 +102,113 @@ export function Results({
         </button>
       </div>
     )
-  if (status === 'success' && !rec)
+  if (status === 'success' && !selected)
     return (
       <div className="panel result-state" role="status">
-        <LocateFixed size={30} />
         <h2>No common meeting station</h2>
         <p>Try changing one of your starting stations.</p>
       </div>
     )
-  if (!rec || !network)
+  if (!selected || !network)
     return (
       <div className="panel result-state empty-state">
-        <span className="empty-icon">
-          <MapPin size={28} />
-        </span>
-        <h2>Meet in the middle, fairly.</h2>
-        <p>Choose everyone's starting stations and a strategy to see recommended places to meet.</p>
+        <h2>Meeting points</h2>
+        <p>Choose at least two starting stations to compare travel times.</p>
       </div>
     )
 
   const index = indexNetwork(network)
-  const station = index.stations.get(rec.station_id)
-  const optionMetric =
-    results.mode === 'most_efficient'
-      ? 'combined'
-      : results.mode === 'balanced'
-        ? 'balanced score'
-        : 'longest'
-  if (!station) return null
+  const selectedStation = index.stations.get(selected.station_id)
+  const people = participants.map((person, i) => ({
+    ...person,
+    label: participantName(person, i),
+  }))
+
   return (
     <section className="panel results-panel" aria-label="Meeting recommendations">
-      <div className="recommendation-heading">
-        <span className="eyebrow">
-          <Sparkles size={15} />{' '}
-          {selectedIndex === 0 ? 'BEST MATCH' : `OPTION ${selectedIndex + 1}`}
-        </span>
-        <h2>{station.name}</h2>
-        <LineBadges station={station} />
-        <p>Estimated group travel times</p>
+      <div className="comparison-heading">
+        <h2>Compare stations</h2>
+        <p>Estimated travel times in minutes</p>
+        <a className="map-jump" href="#route-map">
+          View map
+        </a>
       </div>
-      <Metrics rec={rec} />
-      <div className="journeys-section">
-        <h3>Everyone's journey</h3>
-        <div className="journey-list">
-          {rec.journeys.map((journey) => {
-            const number = participants.findIndex((p) => p.id === journey.participant_id)
-            return number >= 0 ? (
-              <JourneyCard
-                key={journey.participant_id}
-                journey={journey}
-                participant={participants[number]}
-                number={number}
-                index={index}
-              />
-            ) : null
-          })}
-        </div>
+      <div className="comparison-scroll" role="region" aria-label="Station comparison" tabIndex={0}>
+        <table className="comparison-table">
+          <caption className="sr-only">Meeting points ranked by the selected strategy</caption>
+          <thead>
+            <tr>
+              <th scope="col">Station</th>
+              {people.map((person) => (
+                <th scope="col" key={person.id}>
+                  <span className="comparison-person">
+                    <span
+                      className="participant-dot"
+                      style={{ backgroundColor: person.colour }}
+                      aria-hidden="true"
+                    />
+                    <span className="comparison-person-name" title={person.label}>
+                      {person.label}
+                    </span>
+                  </span>
+                </th>
+              ))}
+              <th scope="col">Longest trip</th>
+            </tr>
+          </thead>
+          <tbody>
+            {results.recommendations.map((option, i) => {
+              const station = index.stations.get(option.station_id)
+              if (!station) return null
+              return (
+                <tr
+                  key={station.id}
+                  className={i === selectedIndex ? 'selected' : undefined}
+                  onClick={() => onSelect(i)}
+                >
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="station-choice"
+                      aria-pressed={i === selectedIndex}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onSelect(i)
+                      }}
+                    >
+                      <span>{station.name}</span>
+                      <LineBadges station={station} />
+                    </button>
+                  </th>
+                  {people.map((person) => {
+                    const journey = option.journeys.find(
+                      (item) => item.participant_id === person.id,
+                    )
+                    return (
+                      <td key={person.id}>{journey ? minutes(journey.estimated_minutes) : '—'}</td>
+                    )
+                  })}
+                  <td className="longest-trip">{minutes(option.maximum_minutes)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </div>
-      <div className="alternatives-section">
-        <h3>
-          Meeting options <span>{results.recommendations.length} stations</span>
-        </h3>
-        <div className="alternatives">
-          {results.recommendations.map((option, i) => {
-            const optionStation = index.stations.get(option.station_id)
-            if (!optionStation) return null
-            return (
-              <button
-                className={`alternative ${i === selectedIndex ? 'selected' : ''}`}
-                key={option.station_id}
-                onClick={() => onSelect(i)}
-                aria-pressed={i === selectedIndex}
-              >
-                <span className="rank">{String(i + 1).padStart(2, '0')}</span>
-                <span className="alternative-name">
-                  <strong>{optionStation.name}</strong>
-                  <LineBadges station={optionStation} />
-                </span>
-                <span className="alternative-time">
-                  {minutes(option.optimisation_score)} min <small>{optionMetric}</small>
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            )
-          })}
-        </div>
+      <div className="journeys-section" key={selected.station_id}>
+        <h3>Routes to {selectedStation?.name ?? 'the selected station'}</h3>
+        {people.map((person) => {
+          const journey = selected.journeys.find((item) => item.participant_id === person.id)
+          return journey ? (
+            <JourneyDetails
+              key={person.id}
+              journey={journey}
+              name={person.label}
+              colour={person.colour}
+              index={index}
+            />
+          ) : null
+        })}
       </div>
     </section>
   )

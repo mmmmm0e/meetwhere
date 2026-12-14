@@ -10,7 +10,7 @@ MeetWhere helps groups in Singapore find a fair MRT station to meet at based on 
 
 [View mobile screenshot](docs/screenshots/mobile.png)
 
-Captured from the running Docker container using sample starting stations.
+Both screenshots show [the live app](https://iqw3fapja6r7jh5o5ktyfgaibu0fjzaw.lambda-url.ap-southeast-1.on.aws/) with Pasir Ris and Punggol Coast as the starting stations.
 
 ## Tech stack
 
@@ -187,7 +187,7 @@ docker build --platform linux/amd64 --provenance=false --target lambda-zip --out
 
 See [AWS Lambda pricing](https://aws.amazon.com/lambda/pricing/) and check your account-wide usage.
 
-See [infrastructure/README.md](infrastructure/README.md) for the deployment commands, IAM permissions, monitoring and teardown. No AWS resources have been provisioned.
+See [infrastructure/README.md](infrastructure/README.md) for the deployment commands, IAM permissions, monitoring and teardown.
 
 ## Limitations and future improvements
 
